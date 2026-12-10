@@ -310,6 +310,8 @@ To provide a comprehensive set of CRNs and associated organisation data, a JSON 
 
 The data must be in the format of the below example with as many people and associated organisations as desired.
 
+Omit `sbi` from an organisation that has no SBI. The organisation still needs an `organisationId` and a name. The picker shows the name and the token includes a relationship with an empty SBI field.
+
 ```json
 {
   "people": [
@@ -332,6 +334,10 @@ The data must be in the format of the below example with as many people and asso
           "organisationId": "5900003",
           "sbi": 210100103,
           "name": "A & F Land Management"
+        },
+        {
+          "organisationId": "5900004",
+          "name": "Example Advice Office"
         }
       ]
     },
