@@ -486,10 +486,10 @@ describe('auth routes', () => {
       expect(result).toContain('Org 2')
     })
 
-    test('GET should render picker view when multiple organisations returned', async () => {
+    test('GET should render each option by organisation ID and show the SBI where available', async () => {
       const orgs = [
         { organisationId: '1111111', sbi: 111111111, name: 'Org 1' },
-        { organisationId: '2222222', sbi: 222222222, name: 'Org 2' }
+        { organisationId: '2222222', name: 'Org 2' }
       ]
       getOrganisations.mockResolvedValue(orgs)
       getSelectedOrganisation.mockResolvedValue(null)
@@ -503,11 +503,15 @@ describe('auth routes', () => {
       expect(getOrganisations).toHaveBeenCalledWith(person.crn, authRequest.client_id)
       expect(statusCode).toBe(HTTP_STATUS_OK)
       expect(result).toContain('Choose a business')
-      expect(result).toContain('Org 1')
+      expect(result).toContain('name="organisationId"')
+      expect(result).toContain('value="1111111"')
+      expect(result).toContain('Org 1 - SBI 111111111')
+      expect(result).toContain('value="2222222"')
       expect(result).toContain('Org 2')
+      expect(result).not.toContain('Org 2 - SBI')
     })
 
-    test('POST should return 400 when sbi missing', async () => {
+    test('POST should return 400 when no organisation is selected', async () => {
       const orgs = [
         { organisationId: '1111111', sbi: 111111111, name: 'Org 1' },
         { organisationId: '2222222', sbi: 222222222, name: 'Org 2' }
@@ -556,7 +560,7 @@ describe('auth routes', () => {
       expect(result).toContain('Cannot retrieve original request from session cookie')
     })
 
-    test('POST should complete authentication and redirect with code', async () => {
+    test('POST should still accept an SBI from a previously rendered picker', async () => {
       const selectedOrg = { organisationId: 42, sbi: 111111111, name: 'Selected Org' }
       getSelectedOrganisation.mockResolvedValue(selectedOrg)
       createTokens.mockReturnValue({ accessCode: 'xyz' })
@@ -574,6 +578,40 @@ describe('auth routes', () => {
       expect(yarSetSpy).toHaveBeenCalledWith(RELATIONSHIPS, expect.any(Array))
       expect(yarSetSpy).toHaveBeenCalledWith(ROLES, expect.any(Array))
       expect(yarSetSpy).toHaveBeenCalledWith(AUTHENTICATED, true)
+    })
+
+    test.each([
+      [{ organisationId: '42', name: 'Selected Org' }, '42::Selected Org:1:External:0'],
+      [{ organisationId: '42', sbi: 111111111, name: 'Selected Org' }, '42:111111111:Selected Org:1:External:0']
+    ])('POST should complete authentication for the selected organisation %j', async (selectedOrg, relationship) => {
+      getSelectedOrganisation.mockResolvedValue(selectedOrg)
+      createTokens.mockReturnValue({ accessCode: 'xyz' })
+
+      const response = await server.inject({
+        method: 'POST',
+        url: organisationsUrl,
+        payload: { organisationId: selectedOrg.organisationId }
+      })
+
+      expect(getSelectedOrganisation).toHaveBeenCalledWith(person.crn, { organisationId: '42' }, authRequest.client_id)
+      expect(createTokens).toHaveBeenCalledWith(person, '42', [relationship], ['42:Agent:3'], authRequest)
+      expect(response.statusCode).toBe(HTTP_STATUS_FOUND)
+      expect(response.headers.location).toMatch(/code=xyz/)
+    })
+
+    test('POST should show the picker again when the selected organisation is unavailable', async () => {
+      getSelectedOrganisation.mockResolvedValue(undefined)
+      getOrganisations.mockResolvedValue([{ organisationId: '42', name: 'Available Org' }])
+
+      const { statusCode, result } = await server.inject({
+        method: 'POST',
+        url: organisationsUrl,
+        payload: { organisationId: 'unavailable' }
+      })
+
+      expect(statusCode).toBe(HTTP_STATUS_BAD_REQUEST)
+      expect(result).toContain('Available Org')
+      expect(createTokens).not.toHaveBeenCalled()
     })
 
     test('POST should not duplicate relationships and roles if already present', async () => {

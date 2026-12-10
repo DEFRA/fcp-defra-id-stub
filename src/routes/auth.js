@@ -110,34 +110,43 @@ const picker = [{
   path: '/organisations',
   options: {
     validate: {
-      payload: {
-        sbi: Joi.number().integer().required()
-      },
-      failAction: async (request, h, _error) => {
-        const { crn } = request.yar.get(PERSON)
-        const { client_id: clientId } = request.yar.get(AUTH_REQUEST)
-
-        const organisations = await getOrganisations(crn, clientId)
-
-        return h.view('picker', {
-          message: 'Choose a business',
-          organisations
-        }).code(HTTP_STATUS_BAD_REQUEST).takeover()
-      }
+      payload: Joi.object({
+        organisationId: Joi.string(),
+        sbi: Joi.number().integer()
+      }).xor('organisationId', 'sbi'),
+      failAction: renderPickerError
     },
     pre: [validateSession]
   },
   handler: async (request, h) => {
-    const { sbi } = request.payload
-
     const person = request.yar.get(PERSON)
     const { client_id: clientId } = request.yar.get(AUTH_REQUEST)
 
-    const organisation = await getSelectedOrganisation(person.crn, { sbi }, clientId)
+    const organisation = await getSelectedOrganisation(person.crn, request.payload, clientId)
+
+    if (!organisation) {
+      return renderPickerError(request, h)
+    }
 
     return completeAuthentication(request, h, person, organisation)
   }
 }]
+
+async function renderPickerError (request, h) {
+  const session = validateSession(request, h)
+  if (session !== h.continue) {
+    return session
+  }
+
+  const { crn } = request.yar.get(PERSON)
+  const { client_id: clientId } = request.yar.get(AUTH_REQUEST)
+  const organisations = await getOrganisations(crn, clientId)
+
+  return h.view('picker', {
+    message: 'Choose a business',
+    organisations
+  }).code(HTTP_STATUS_BAD_REQUEST).takeover()
+}
 
 function validateSession (request, h) {
   const { client_id: clientId } = request.yar.get(AUTH_REQUEST) || {}
@@ -159,7 +168,7 @@ function completeAuthentication (request, h, person, organisation) {
   const relationships = request.yar.get(RELATIONSHIPS) || []
   const roles = request.yar.get(ROLES) || []
 
-  const relationship = `${organisationId}:${sbi}:${name}:1:External:0`
+  const relationship = `${organisationId}:${sbi ?? ''}:${name}:1:External:0`
 
   if (!relationships.includes(relationship)) {
     relationships.push(relationship)
