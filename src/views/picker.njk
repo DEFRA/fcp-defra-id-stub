@@ -25,19 +25,19 @@
           </div>
         {% endif %}
 
-        <p class="govuk-body">These are the businesses registered to your rural payments account including their single business identifier (SBI).</p>
+        <p class="govuk-body">These are the businesses registered to your rural payments account. A single business identifier (SBI) is shown where available.</p>
 
         {% set radioItems = [] %}
         {% for org in organisations %}
           {% set item = {
-            value: org.sbi,
-            text: org.name + " - SBI " + org.sbi
+            value: org.organisationId,
+            text: org.name + (" - SBI " + org.sbi if org.sbi is defined else "")
           } %}
           {% set radioItems = (radioItems.push(item), radioItems) %}
         {% endfor %}
 
         {{ govukRadios({
-          name: "sbi",
+          name: "organisationId",
           items: radioItems
         }) }}
 

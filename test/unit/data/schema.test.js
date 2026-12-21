@@ -215,7 +215,7 @@ describe('data schema ', () => {
     expect(result.error.message).toBe('"people[0].organisations[0].organisationId" is required')
   })
 
-  test('should fail if sbi is missing', () => {
+  test('should pass if an organisation has no sbi', () => {
     const data = {
       people: [
         {
@@ -233,8 +233,7 @@ describe('data schema ', () => {
     }
 
     const result = schema.validate(data)
-    expect(result.error).toBeDefined()
-    expect(result.error.message).toBe('"people[0].organisations[0].sbi" is required')
+    expect(result.error).toBeUndefined()
   })
 
   test('should fail if name is missing', () => {
