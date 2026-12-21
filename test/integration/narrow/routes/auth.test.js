@@ -547,17 +547,22 @@ describe('auth routes', () => {
       expect(result).toContain('Choose a business')
     })
 
-    test('POST should return 400 if auth request missing', async () => {
+    test.each([
+      ['a valid selection', { sbi: 111111111 }],
+      ['no selection', {}]
+    ])('POST should return 400 if the auth request is missing with %s', async (_description, payload) => {
       authRequest = null
 
       const { statusCode, result } = await server.inject({
         method: 'POST',
         url: organisationsUrl,
-        payload: { sbi: 111111111 }
+        payload
       })
 
       expect(statusCode).toBe(HTTP_STATUS_BAD_REQUEST)
       expect(result).toContain('Cannot retrieve original request from session cookie')
+      expect(getOrganisations).not.toHaveBeenCalled()
+      expect(getSelectedOrganisation).not.toHaveBeenCalled()
     })
 
     test('POST should still accept an SBI from a previously rendered picker', async () => {
